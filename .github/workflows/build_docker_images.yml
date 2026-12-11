@@ -36,6 +36,9 @@ jobs:
           images: |
             ghcr.io/${{ github.repository }}
           tags: |
+            # NOTE: for prerelease tags (e.g. v2.11.0-rebuild.1) metadata-action
+            # ignores the pattern and uses {{version}}, so the pushed tag has
+            # no leading "v" (2.11.0-rebuild.1). Release tags keep the pattern.
             type=semver,pattern=v{{version}}
             type=semver,pattern=v{{major}}
             type=semver,pattern=v{{major}}.{{minor}}
