@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
-FROM python:3.13-alpine3.21 AS base
+FROM python:3.13-alpine3.23 AS base
+
+# Pull current Alpine security patches on every rebuild; the base tag's
+# layers can lag behind the 3.23 repository.
+RUN apk upgrade --no-cache
 
 FROM base AS compiler
 
@@ -34,5 +38,12 @@ COPY --from=dep_installer /usr/local /usr/local
 WORKDIR /app
 
 COPY --from=compiler /app .
+
+# The official Python image ships pip. The dep_installer stage uninstalls its
+# own copy, but COPY --from merges /usr/local, so the base image's pip is still
+# here. It is not needed at runtime, and its vendored urllib3/msgpack/setuptools
+# trip vulnerability scanners, so remove it.
+RUN python3 -m pip uninstall -y pip && \
+    rm -rf /root/.cache
 
 ENTRYPOINT ["python3", "-u", "main.pyc"]
