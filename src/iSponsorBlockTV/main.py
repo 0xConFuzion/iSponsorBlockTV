@@ -9,6 +9,24 @@ import aiohttp
 from . import api_helpers, ytlounge
 from .debug_helpers import AiohttpTracer
 
+# pyytlounge logs the lounge id token at INFO when refreshing auth or
+# subscribing. Keep the messages, but never write the token itself.
+_TOKEN_LOG_PREFIXES = (
+    "Refreshed auth, lounge id token ",
+    "Subscribing to lounge id ",
+)
+
+
+class RedactLoungeTokenFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        for prefix in _TOKEN_LOG_PREFIXES:
+            if message.startswith(prefix):
+                record.msg = f"{prefix}<redacted>"
+                record.args = ()
+                break
+        return True
+
 
 class DeviceListener:
     def __init__(self, api_helper, config, device, debug: bool, web_session):
@@ -18,6 +36,7 @@ class DeviceListener:
         self.name = device.name
         self.cancelled = False
         self.logger = logging.getLogger(f"iSponsorBlockTV-{device.screen_id}")
+        self.logger.addFilter(RedactLoungeTokenFilter())
         self.web_session = web_session
         self.lounge_controller = ytlounge.YtLoungeApi(
             device.screen_id, config, api_helper, self.logger
